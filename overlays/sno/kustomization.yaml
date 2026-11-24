@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Single Node OpenShift (or OKD) on a homelab box. Traps and syslog get
+# addresses on your LAN from MetalLB, so real devices can send to them.
+# Install MetalLB first: see platform/metallb.
+resources:
+  - ../../base
+
+patches:
+  - path: udp-intake-loadbalancer.yaml
+    target:
+      kind: Service
+      name: librenms-(snmptrapd|syslog)

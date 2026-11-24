@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Send an IF-MIB linkDown or linkUp trap for one of edge-router's interfaces.
+
+usage: send-trap [down|up] [ifIndex]   (defaults: down 5)
+Target and community come from TRAP_TARGET and TRAP_COMMUNITY.
+"""
+import asyncio
+import os
+import sys
+
+from pysnmp.hlapi.v3arch.asyncio import (
+    CommunityData, ContextData, Integer, NotificationType, ObjectIdentity,
+    OctetString, SnmpEngine, UdpTransportTarget, send_notification,
+)
+
+TRAPS = {"down": ("1.3.6.1.6.3.1.1.5.3", 2), "up": ("1.3.6.1.6.3.1.1.5.4", 1)}
+
+
+async def main(state, if_index):
+    trap_oid, oper = TRAPS[state]
+    host, _, port = os.environ.get("TRAP_TARGET", "librenms-snmptrapd:162").partition(":")
+    notification = NotificationType(ObjectIdentity(trap_oid)).add_varbinds(
+        ("1.3.6.1.2.1.2.2.1.1.%d" % if_index, Integer(if_index)),
+        ("1.3.6.1.2.1.2.2.1.7.%d" % if_index, Integer(1)),
+        ("1.3.6.1.2.1.2.2.1.8.%d" % if_index, Integer(oper)),
+        ("1.3.6.1.2.1.31.1.1.1.1.%d" % if_index, OctetString("Ethernet%d" % if_index)),
+    )
+    error, *_ = await send_notification(
+        SnmpEngine(),
+        CommunityData(os.environ.get("TRAP_COMMUNITY", "public"), mpModel=1),
+        await UdpTransportTarget.create((host, int(port or 162))),
+        ContextData(),
+        "trap",
+        notification,
+    )
+    if error:
+        sys.exit(f"send-trap: {error}")
+    print(f"sent link{state.capitalize()} for ifIndex {if_index} to {host}:{port or 162}")
+
+
+if __name__ == "__main__":
+    state = sys.argv[1] if len(sys.argv) > 1 else "down"
+    if state not in TRAPS:
+        sys.exit(__doc__)
+    asyncio.run(main(state, int(sys.argv[2]) if len(sys.argv) > 2 else 5))

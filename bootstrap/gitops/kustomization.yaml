@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Installs the OpenShift GitOps Operator (Argo CD) and grants its default
+# instance the cluster-scoped permissions this app needs. Applied once, by
+# hand, as cluster-admin (make gitops). Everything after that comes from Git.
+resources:
+  - operator.yaml
+  - argocd-rbac.yaml

@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: librenms
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: librenms
+    includeSelectors: false
+
+resources:
+  - rbac.yaml
+  - config.yaml
+  - mariadb.yaml
+  - redis.yaml
+  - librenms.yaml
+  - dispatcher.yaml
+  - snmptrapd.yaml
+  - syslog.yaml
+  - edge-router.yaml

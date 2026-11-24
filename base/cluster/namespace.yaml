@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: librenms
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  labels:
+    # Lets the default OpenShift GitOps instance manage this namespace; the
+    # operator creates its RBAC here when it sees the label.
+    argocd.argoproj.io/managed-by: openshift-gitops
+    # The SCC is the real gate (see docs/security.md). Pod Security Admission
+    # is set to privileged so it doesn't block NET_RAW a second time, and the
+    # warn label shows what baseline would have rejected.
+    security.openshift.io/scc.podSecurityLabelSync: "false"
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/audit: baseline

@@ -1,0 +1,33 @@
+# The one thing you apply by hand after `make gitops`. Argo CD then keeps
+# the cluster matching overlays/crc on main: edit, push, and it syncs.
+# `make app OVERLAY=sno` swaps the path.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: librenms
+  namespace: openshift-gitops
+  finalizers:
+    # Deleting the Application deletes what it deployed, PVCs included.
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/og124/openshift-librenms.git
+    targetRevision: main
+    path: overlays/crc
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: librenms
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # The first sync races the GitOps operator, which grants Argo CD access
+    # to the new namespace only after it sees the managed-by label. Retrying
+    # covers that gap.
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

@@ -1,0 +1,52 @@
+# The smallest SCC the upstream LibreNMS image runs under. See
+# docs/security.md for how each line was arrived at.
+#
+# Nobody is listed in users/groups: the librenms service account gets it
+# through the Role in base/app/rbac.yaml, so it can't leak to anything else.
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: librenms
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    kubernetes.io/description: >-
+      Root (s6-overlay needs it to start), the default CRI-O capabilities
+      plus NET_RAW (fping carries a file capability and won't exec without
+      it), and no privilege escalation.
+users: []
+groups: []
+priority: null
+
+runAsUser:
+  type: RunAsAny
+seLinuxContext:
+  type: MustRunAs
+fsGroup:
+  type: RunAsAny
+supplementalGroups:
+  type: RunAsAny
+seccompProfiles:
+  - runtime/default
+
+allowPrivilegedContainer: false
+allowPrivilegeEscalation: false
+allowedCapabilities:
+  - NET_RAW
+defaultAddCapabilities: null
+requiredDropCapabilities:
+  - MKNOD
+readOnlyRootFilesystem: false
+
+allowHostDirVolumePlugin: false
+allowHostIPC: false
+allowHostNetwork: false
+allowHostPID: false
+allowHostPorts: false
+volumes:
+  - configMap
+  - downwardAPI
+  - emptyDir
+  - ephemeral
+  - persistentVolumeClaim
+  - projected
+  - secret

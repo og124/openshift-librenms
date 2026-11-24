@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# OpenShift Local. Traps and syslog stay on ClusterIP Services: CRC on macOS
+# reaches the VM through user-mode networking, which proxies every packet and
+# replaces its source address, so LibreNMS couldn't match devices from your
+# LAN anyway. The in-cluster edge-router sends them instead (make trap,
+# make syslog).
+resources:
+  - ../../base

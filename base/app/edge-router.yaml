@@ -1,0 +1,97 @@
+# A fake router for LibreNMS to monitor, built in-cluster from
+# images/snmpsim. Runs under the default restricted-v2 SCC.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: snmpsim
+---
+# Builds from this repo on GitHub. To build local, uncommitted changes
+# instead: make sim-build
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: snmpsim
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/og124/openshift-librenms.git
+      ref: main
+    contextDir: images/snmpsim
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: snmpsim:latest
+  triggers:
+    - type: ConfigChange
+  resources:
+    limits:
+      memory: 1Gi
+---
+# Headless on purpose: `edge-router` resolves to the pod IP, not a ClusterIP.
+#  - ClusterIPs only answer on the ports a Service lists, so LibreNMS's ping
+#    check against one would always fail and mark the device down.
+#  - Traps and syslog from this pod arrive from its pod IP, which then
+#    matches the address LibreNMS resolved for the device.
+apiVersion: v1
+kind: Service
+metadata:
+  name: edge-router
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: edge-router
+  ports:
+    - name: snmp
+      port: 1161
+      targetPort: snmp
+      protocol: UDP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge-router
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: edge-router
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: edge-router
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: snmpsim
+          # The internal registry address of the ImageStream above. Until the
+          # first build finishes this pod sits in ImagePullBackOff, then
+          # starts on its own.
+          image: image-registry.openshift-image-registry.svc:5000/librenms/snmpsim:latest
+          imagePullPolicy: Always
+          env:
+            - name: TRAP_TARGET
+              value: librenms-snmptrapd:162
+            - name: SYSLOG_TARGET
+              value: librenms-syslog:514
+          ports:
+            - name: snmp
+              containerPort: 1161
+              protocol: UDP
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]

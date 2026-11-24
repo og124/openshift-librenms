@@ -1,0 +1,33 @@
+# The default Argo CD instance (openshift-gitops) can't create namespaces or
+# SCCs out of the box. Rather than making it cluster-admin, grant just those.
+#
+# `use` on SCCs is needed too: Kubernetes won't let Argo CD create the Role
+# in base/app/rbac.yaml, granting `use` on the librenms SCC, unless Argo CD
+# holds that permission itself.
+#
+# Inside the librenms namespace, Argo CD's permissions come from the
+# argocd.argoproj.io/managed-by label on the Namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: openshift-gitops-librenms
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [security.openshift.io]
+    resources: [securitycontextconstraints]
+    verbs: [get, list, watch, create, update, patch, delete, use]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: openshift-gitops-librenms
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: openshift-gitops-librenms
+subjects:
+  - kind: ServiceAccount
+    name: openshift-gitops-argocd-application-controller
+    namespace: openshift-gitops

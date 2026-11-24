@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Send one RFC 3164 syslog message over UDP.
+
+usage: send-syslog [message]
+Target comes from SYSLOG_TARGET (host:port).
+"""
+import os
+import socket
+import sys
+import time
+
+host, _, port = os.environ.get("SYSLOG_TARGET", "librenms-syslog:514").partition(":")
+msg = " ".join(sys.argv[1:]) or "%BGP-5-ADJCHANGE: neighbor 192.0.2.1 Down - Hold timer expired"
+# <187> is facility local7, severity error.
+line = f"<187>{time.strftime('%b %d %H:%M:%S')} edge-router bgpd: {msg}"
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+    s.sendto(line.encode(), (host, int(port or 514)))
+print(f"sent to {host}:{port or 514}: {line}")

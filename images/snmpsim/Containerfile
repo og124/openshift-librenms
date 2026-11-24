@@ -1,0 +1,16 @@
+# A fake router for LibreNMS to monitor: snmpsim serving data/edge-router.snmprec
+# under the community "edge-router", plus send-trap and send-syslog so it can
+# raise events from its own IP. Built in-cluster by the snmpsim BuildConfig.
+#
+# UBI images run fine as OpenShift's random UID, and 1161 is unprivileged,
+# so this needs nothing beyond the default restricted-v2 SCC.
+FROM registry.access.redhat.com/ubi9/python-312
+
+# snmpsim 1.2.2 imports pysmi but doesn't declare it.
+RUN pip install --no-cache-dir snmpsim==1.2.2 pysmi==2.0.0
+
+COPY data/ /opt/app-root/snmpdata/
+COPY bin/ /opt/app-root/bin/
+
+EXPOSE 1161/udp
+CMD ["snmpsim-command-responder", "--data-dir=/opt/app-root/snmpdata", "--agent-udpv4-endpoint=0.0.0.0:1161"]

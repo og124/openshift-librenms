@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push supersedes a running check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KUBECONFORM_VERSION: v0.7.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sim data is up to date
+        run: |
+          python3 images/snmpsim/gen_edge_router.py
+          git diff --exit-code images/snmpsim/data
+      - name: Install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz -C /usr/local/bin kubeconform
+      - name: Kustomize builds validate
+        # OpenShift and operator kinds (Route, SCC, BuildConfig, Argo CD,
+        # MetalLB) come from the CRDs catalog where it has them; anything
+        # still unknown is skipped rather than failed.
+        run: |
+          for d in overlays/crc overlays/sno bootstrap/gitops platform/metallb/operator platform/metallb/config; do
+            echo "== $d"
+            kubectl kustomize "$d" | kubeconform -strict -summary -ignore-missing-schemas \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
+      - name: Application manifest parses
+        run: python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1]))" bootstrap/application.yaml
+      - name: Python compiles
+        run: python3 -m py_compile images/snmpsim/gen_edge_router.py images/snmpsim/bin/send-trap images/snmpsim/bin/send-syslog

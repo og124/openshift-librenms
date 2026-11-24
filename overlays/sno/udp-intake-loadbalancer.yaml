@@ -1,0 +1,12 @@
+# Applied to librenms-snmptrapd and librenms-syslog.
+#
+# externalTrafficPolicy: Local keeps the sender's source IP. With the
+# default (Cluster), the node SNATs traffic before forwarding it, every trap
+# appears to come from the node, and LibreNMS can't match it to a device.
+apiVersion: v1
+kind: Service
+metadata:
+  name: not-used
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local

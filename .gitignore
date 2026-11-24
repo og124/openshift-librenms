@@ -1,0 +1,4 @@
+.DS_Store
+# Never commit secrets; `make secrets` creates them in-cluster.
+*.env
+secret*.yaml

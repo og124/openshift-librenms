@@ -1,0 +1,28 @@
+# Environment shared by every LibreNMS container. The database password is
+# not here: it lives in the librenms-db Secret, which `make secrets` creates
+# outside Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: librenms-env
+data:
+  TZ: UTC
+  DB_HOST: mariadb
+  DB_NAME: librenms
+  DB_USER: librenms
+  DB_TIMEOUT: "60"
+  CACHE_DRIVER: redis
+  SESSION_DRIVER: redis
+  REDIS_HOST: redis
+  MEMORY_LIMIT: 256M
+  MAX_INPUT_VARS: "1000"
+  UPLOAD_MAX_SIZE: 16M
+  OPCACHE_MEM_SIZE: "128"
+  # The Route terminates TLS and forwards plain HTTP. Without trusting the
+  # router's X-Forwarded-* headers, LibreNMS builds http:// asset links and
+  # the browser blocks them as mixed content. The web Service is only
+  # reachable inside the cluster, so trusting any source is acceptable here.
+  APP_TRUSTED_PROXIES: "*"
+  REAL_IP_FROM: 10.0.0.0/8
+  REAL_IP_HEADER: X-Forwarded-For
+  LOG_IP_VAR: remote_addr

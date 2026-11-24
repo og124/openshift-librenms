@@ -1,0 +1,26 @@
+apiVersion: metallb.io/v1beta1
+kind: MetalLB
+metadata:
+  name: metallb
+  namespace: metallb-system
+---
+# EDIT THIS: a free range on the node's LAN, outside your DHCP scope.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lab
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.1.240-192.168.1.249
+---
+# Layer 2 mode: the node answers ARP for the pool's addresses. No router
+# config needed. BGP mode (peering with your router) is a good next step.
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: lab
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - lab

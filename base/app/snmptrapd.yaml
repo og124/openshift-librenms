@@ -1,0 +1,95 @@
+# snmptrapd hands each trap to LibreNMS, which matches it to a device by the
+# trap's *source IP*. Anything that rewrites that address (NAT, a proxy, a
+# NodePort hop with the default traffic policy) turns traps into "Could not
+# find device for trap" warnings. See docs/networking.md.
+#
+# No NET_RAW here: binding UDP 162 as root only needs NET_BIND_SERVICE,
+# which the CRI-O defaults already include.
+apiVersion: v1
+kind: Service
+metadata:
+  name: librenms-snmptrapd
+spec:
+  selector:
+    app.kubernetes.io/name: librenms-snmptrapd
+  ports:
+    - name: snmptrap
+      port: 162
+      targetPort: 162
+      protocol: UDP
+    - name: snmptrap-tcp
+      port: 162
+      targetPort: 162
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: librenms-snmptrapd
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: librenms-snmptrapd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: librenms-snmptrapd
+      annotations:
+        openshift.io/required-scc: librenms
+    spec:
+      serviceAccountName: librenms
+      securityContext:
+        runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-web
+          image: docker.io/librenms/librenms:26.11.0
+          command: [sh, -c, "until curl -so /dev/null http://librenms:8000/login; do echo waiting for librenms web; sleep 5; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+      containers:
+        - name: snmptrapd
+          image: docker.io/librenms/librenms:26.11.0
+          envFrom:
+            - configMapRef:
+                name: librenms-env
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: librenms-db
+                  key: password
+            - name: SIDECAR_SNMPTRAPD
+              value: "1"
+          ports:
+            - name: snmptrap
+              containerPort: 162
+              protocol: UDP
+            - name: snmptrap-tcp
+              containerPort: 162
+              protocol: TCP
+          readinessProbe:
+            exec:
+              command: [/usr/local/bin/healthcheck]
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: librenms-data
